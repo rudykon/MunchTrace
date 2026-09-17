@@ -1,0 +1,13 @@
+seed: 42
+time_col: timestamp
+subject_col: subject_id
+file_col: file_id
+label_col: label
+low_threshold: 0.35
+high_threshold: 0.65
+merge_gap_seconds: 2.0
+iou_threshold: 0.25
+matching_strategy: greedy
+feature_windows: [5, 15, 30]
+cv_folds: 3
+long_gap_seconds: 5.0
