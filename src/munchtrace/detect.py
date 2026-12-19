@@ -1,4 +1,4 @@
-"""Reproduce the frozen detection method in a separate output directory."""
+"""Detect meal intervals with MunchTrace and write results to a new directory."""
 
 import argparse
 import subprocess
@@ -15,7 +15,7 @@ def bundle_root(requested):
     ):
         raise ValueError(
             "Provide --root with configs/tabicl_context.json and models/tabicl/. "
-            "Model weights and feature tables must be supplied separately."
+            "Run from the MunchTrace checkout or point --root to its location."
         )
     return root
 
@@ -38,6 +38,9 @@ def main():
         help="Detector proposals, sliding-window inputs and dense streams for this cohort",
     )
     parser.add_argument(
+        "--context", type=Path, help="Directory with labeled anchor and candidate tables"
+    )
+    parser.add_argument(
         "--features",
         type=Path,
         help="Query feature directory (default: data/features/official in the bundle)",
@@ -56,7 +59,7 @@ def main():
     out.mkdir(exist_ok=True, parents=True)
 
     def run(module, *options):
-        command = [sys.executable, "-B", "-m", "v243." + module, *map(str, options)]
+        command = [sys.executable, "-B", "-m", "munchtrace." + module, *map(str, options)]
         subprocess.run(command, check=True)
 
     device = args.device
@@ -124,6 +127,8 @@ def main():
         root,
         "--features",
         tables,
+        "--context",
+        args.context.resolve() if args.context else root / "data/features/development",
         "--output",
         out / "predictions",
         "--device",

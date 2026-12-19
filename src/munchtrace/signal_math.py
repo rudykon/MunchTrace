@@ -1,4 +1,4 @@
-"""Numerical transforms used in the V224, V232 and V243 feature tables."""
+"""Numerical transforms used in the anchor, candidate and physical evidence feature tables."""
 
 from collections import defaultdict
 
@@ -10,7 +10,7 @@ MS = MIN = 60000
 DAY = 86400000
 
 
-SOURCES = ("v207", "v185", "v191")
+SOURCES = ("optical", "sliding", "daily")
 
 
 def iou(left, right):
@@ -125,7 +125,7 @@ def candidate_pool(arr, banks):
     ids = {s: g for s, g in zip(arr["sid"], arr["group"])}
     sids = arr["sid"].tolist()
     boxes = arr["a"].tolist()
-    origin = ["v224"] * len(boxes)
+    origin = ["anchor"] * len(boxes)
     kept = defaultdict(list)
     for sid, a in zip(sids, boxes):
         kept[ids[sid]].append(a)

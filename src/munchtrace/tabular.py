@@ -4,7 +4,6 @@ import gc
 import hashlib
 import json
 import os
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -22,11 +21,13 @@ def load_context_config(root):
     path = Path(root) / "configs" / "tabicl_context.json"
     with path.open(encoding="utf-8") as stream:
         config = json.load(stream)
-    if config.get("version") != 243:
-        raise ValueError(f"Expected the V243 context configuration in {path}.")
+    if config.get("version") != "1.0.0":
+        raise ValueError(f"Expected the MunchTrace context configuration in {path}.")
     checkpoint = config["checkpoint"]
     if checkpoint["sha256"] != TABICL_SHA256 or Path(checkpoint["path"]).name != TABICL_NAME:
-        raise ValueError("The V243 config must identify the original frozen TabICLv2 checkpoint.")
+        raise ValueError(
+            "The MunchTrace config must identify the original frozen TabICLv2 checkpoint."
+        )
     if config["classifier"]["allow_auto_download"] or config["query_chunk_size"] < 1:
         raise ValueError(
             "Offline inference requires a local model and a positive query chunk size."
@@ -35,14 +36,15 @@ def load_context_config(root):
 
 
 def offline_runtime(root, requested_device):
-    """Load the local TabICL checkout with online access disabled."""
+    """Load the installed TabICL package with online access disabled."""
     config = load_context_config(root)
-    source = root / config["author_source"]
     checkpoint = root / config["checkpoint"]["path"]
+    if not checkpoint.is_file() or checkpoint.stat().st_size < 1024:
+        raise FileNotFoundError(
+            f"Missing TabICL weights at {checkpoint}. Run 'git lfs pull' in the checkout."
+        )
     if sha256(checkpoint) != TABICL_SHA256:
         raise ValueError("TabICLv2 checkpoint does not match the pinned model.")
-    if not (source / "tabicl" / "__init__.py").is_file():
-        raise FileNotFoundError(source / "tabicl")
     for key in (
         "HF_HUB_OFFLINE",
         "HF_HUB_DISABLE_TELEMETRY",
@@ -50,7 +52,6 @@ def offline_runtime(root, requested_device):
         "HF_HUB_DISABLE_IMPLICIT_TOKEN",
     ):
         os.environ[key] = "1"
-    sys.path.insert(0, str(source))
     import torch
 
     if not hasattr(torch, "OutOfMemoryError"):
@@ -75,8 +76,6 @@ def offline_runtime(root, requested_device):
         torch.cuda.set_device(torch.device(device))
     import tabicl
 
-    if not Path(tabicl.__file__).resolve().is_relative_to(source.resolve()):
-        raise RuntimeError("TabICL was imported from outside the configured source tree.")
     return tabicl.TabICLClassifier, checkpoint, device, config
 
 
@@ -98,7 +97,7 @@ def context_probability(runtime, x, y, query):
 
     cls, checkpoint, device, config = runtime
     if x.shape[1] not in config["feature_widths"].values() or query.shape[1] != x.shape[1]:
-        raise ValueError("Expected matching V224 or V232 context and query feature widths.")
+        raise ValueError("Expected matching anchor or candidate context and query feature widths.")
     if len(query) == 0:
         return np.empty(0, dtype=np.float32)
     if not np.array_equal(np.unique(y), [0, 1]):
@@ -141,33 +140,15 @@ def context_probability(runtime, x, y, query):
     return scores.astype(np.float32)
 
 
-def v232_contexts(dev, config=None):
-    if config is None:
-        config = load_context_config(Path(__file__).resolve().parents[2])
-    hard = config["v232_hard_context"]
-    full = np.flatnonzero(dev["context"])
-    groups = dev["group"][full]
-    positive = dev["y"][full] > 0
-    take = dev["orig"][full] | positive
-    for group in np.unique(groups):
-        mask = groups == group
-        additional = np.flatnonzero(mask & ~take)
-        ordered = additional[np.argsort(-dev["risk"][full[additional]], kind="stable")]
-        cutoff = max(hard["minimum_top"], hard["top_per_positive"] * int(np.sum(positive[mask])))
-        take[ordered[:cutoff]] = True
-        take[ordered[cutoff :: hard["remaining_stride"]]] = True
-    return full, full[take]
-
-
-def v232_probability(runtime, dev, query_x, original, base_q):
+def candidate_probability(runtime, dev, query_x, original, base_q):
     """Single full-context frozen TabICLv2 Stage II scoring fused with first-level anchor scores."""
     config = runtime[3]
-    prior = config["v232_prior"]
+    prior = config["candidate_prior"]
     full = np.flatnonzero(dev["context"])
     prob_full = context_probability(runtime, dev["x"][full], dev["y"][full], query_x)
     reference = np.where(
         original,
-        prior["original_v232_weight"] * prob_full + prior["original_v224_weight"] * base_q,
+        prior["candidate_weight"] * prob_full + prior["anchor_weight"] * base_q,
         prob_full,
     )
     return reference, prob_full

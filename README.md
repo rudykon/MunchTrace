@@ -1,100 +1,81 @@
-# MunchTrace
+<p align="center">
+  <img src="docs/banner.svg" alt="MunchTrace · 腕部进食事件检测" width="100%">
+</p>
 
-MunchTrace 从腕部加速度、角速度和光学信号中检测进食时段。程序将信号整理为十秒窗口，汇总多个检测器给出的候选区间，再用 TabICL 和监督校正模型为每个区间打分，输出进食的开始与结束时间。
+<p align="center">
+  <a href="#快速开始"><strong>快速开始</strong></a> ·
+  <a href="docs/formats.md">数据格式</a> ·
+  <a href="models/README.md">模型权重</a> ·
+  <a href="#事件评分">事件评分</a> ·
+  <a href="LICENSE">Apache 2.0</a>
+</p>
 
-本仓库提供 V243 的 Python 源码、运行配置和测试。**事件评分和单元测试可独立运行。** 完整推理需要自行准备上下文特征、模型权重和 TabICL 源码。训练记录、标注、预测结果和模型均由使用者在本地管理。
+**MunchTrace** 从腕部加速度、角速度和光学信号中识别进食时段。它将连续信号划分为十秒窗口，结合动作、光学变化和多个检测器的候选区间，输出每次进食的开始与结束时间。
 
-## 安装与测试
+| 输入 | 处理 | 输出 |
+| :--- | :--- | :--- |
+| 腕带信号、十秒窗口或候选特征 | 腕部模型提取证据，TabICL 为候选区间打分，校正模型融合概率 | 进食事件列表、逐层概率和可选评分 |
 
-使用 Python 3.11，在仓库根目录执行以下命令。基础安装只需 NumPy 和 SciPy。
+## 快速开始
+
+使用 **Python 3.11** 和 **Git LFS**。仓库包含 [9 份推理权重及校准参数](models/README.md)。以下示例在本地生成合成特征，无需下载任何受试者记录。
 
 ```bash
+git lfs install
+git clone https://github.com/rudykon/MunchTrace.git
+cd MunchTrace
+git lfs pull
+
 python3.11 -m venv .venv
 source .venv/bin/activate
+python -m pip install -r requirements.txt
 python -m pip install .
-python -m unittest discover -s tests -v
-v243-evaluate --help
+python -m munchtrace.demo
 ```
 
-测试在内存或临时目录构造输入，覆盖区间匹配、候选表对齐、运动信号缺口和概率校准。
+示例在 CPU 上运行。打开 `runs/demo/predictions/results.csv` 查看输出格式。再次运行时，用 `--output` 指定新目录。
+
+> [!NOTE]
+> 示例只用于检查安装和推理流程。对真实信号做预测时，需要自行提供带标签的上下文特征。若从原始信号或十秒窗口开始，还需要与输入记录对应的上游检测结果。
+
+## 使用自己的特征
+
+按照[数据格式说明](docs/formats.md)准备两个目录。上下文目录提供已标注的示例，待预测目录提供需要检测的区间。两个目录可以放在仓库之外。
+
+```bash
+munchtrace-detect --start features --device cpu \
+  --context /path/to/context --features /path/to/query \
+  --output runs/detection
+```
+
+| `runs/detection/predictions/` | 内容 |
+| --- | --- |
+| `results.csv` | 记录标识、开始时间、结束时间，适合表格查看 |
+| `predictions.jsonl` | 每行一个事件，适合程序读取 |
+| `layer_scores.npz` | 各阶段概率、判定阈值与保留标记，适合分析候选区间 |
+
+需要 GPU 时，安装与环境匹配的 PyTorch 2.3.1 并指定 `--device cuda`。省略 `--device` 会自动选择设备。所有命令默认在仓库根目录执行。
 
 ## 事件评分
 
-```bash
-v243-evaluate --truth /path/to/labels.jsonl \
-  --predictions /path/to/results.csv --output runs/metrics.json
-```
-
-两个输入都支持以下格式。时间单位为 Unix 毫秒，结束时间必须晚于开始时间。
-
-| 格式 | 字段 | 约束 |
-| --- | --- | --- |
-| JSONL | `externalid`、`start_ms`、`end_ms` | 每行一个对象，记录标识为字符串 |
-| CSV | `externalid,beforeTime,afterTime` | 表头顺序固定，标识大写且不含空白，时间戳为 13 位 |
-
-评分器只在相同记录内匹配事件。两个区间的交并比（IoU）必须严格大于 0.25。每个区间最多匹配一次，程序先求最大匹配数，再汇总精确率、召回率和 F1。实现见 [evaluate.py](src/v243/evaluate.py)。
-
-## 从特征推理
-
-安装完整依赖。使用 GPU 时，请为当前平台选择兼容的 PyTorch 2.3.1 构建。
+只做评分时，在 Python 3.11 环境执行 `python -m pip install .` 即可。评分器独立运行，无需模型或 GPU。
 
 ```bash
-python -m pip install -r requirements.txt
+munchtrace-evaluate --truth /path/to/labels.jsonl \
+  --predictions runs/detection/predictions/results.csv \
+  --output runs/detection/metrics.json
 ```
 
-建议将资源放在仓库外的独立目录，用 `--root` 指向它。未指定时使用当前工作目录。按下表准备资源，程序不会自动下载权重。
+评分器在同一记录内做一对一最大匹配，仅当区间交并比 **IoU > 0.25** 时计为命中。重复预测最多命中一次。最终汇总精确率、召回率和 F1。
 
-| 资源目录下的路径 | 用途 |
+## 进一步使用
+
+| 任务 | 入口 |
 | --- | --- |
-| `configs/tabicl_context.json` | 复制仓库中的[运行配置](configs/tabicl_context.json) |
-| `vendor/tabicl/author/src/` | [TabICL 2.2.0 源码](https://github.com/soda-inria/tabicl/tree/0dbff3ec8fc68c123c87af77b0ea8b25cd2d23f3) 的 `src` 目录，内含 `tabicl/` |
-| `models/tabicl/` | 配置指定的分类器检查点，加载前核验 SHA-256 |
-| `models/meal_head/` | 配套的 `supervised_bce.pt` 和 `calibration_fusion.json` |
-| `data/features/development/` | 带标签和上下文掩码的 `v224.npz` 和 `v232.npz` |
-| `data/features/official/` | 待预测的三张候选表，也可用 `--features` 指定其他目录 |
+| 准备腕带 TXT | [53 列空表头](docs/sensor_header.tsv) · [信号预处理](docs/formats.md#腕带信号) |
+| 构建特征矩阵 | [特征列字典](docs/feature_columns.csv) · [候选生成代码](src/munchtrace/prepare_candidates.py) |
+| 从原始信号或窗口推理 | [上游输入和命令](docs/formats.md#上游检测结果) |
+| 训练监督校正模型 | [训练格式和命令](docs/formats.md#训练与校准) |
+| 检查运行环境 | `python -m unittest discover -s tests -v` |
 
-候选表的 `x` 为有限的 float32 矩阵，`sid` 为字符串数组，`a` 为每行一对起止时间的整数矩阵。记录标识与起止时间共同组成唯一键。
-
-| 候选表 | 特征列数 | 其他字段 |
-| --- | ---: | --- |
-| `v224.npz` | 44 | `old` 布尔标记 |
-| `v232.npz` | 78 | `orig` 为真的行与第一张表逐键对应 |
-| `v243.npz` | 41 | 全部行与第二张表逐键对应 |
-
-```bash
-v243-reproduce --root /path/to/resources --start features \
-  --device cpu --output runs/inference
-```
-
-请选择新建或空的输出目录。输出位于其 `predictions/` 子目录，包括 `results.csv`、`predictions.jsonl` 和 `layer_scores.npz`。加上 `--truth /path/to/labels.jsonl` 可同时评分。输入校验与各阶段字段定义见 [inference.py](src/v243/inference.py)。
-
-## 信号预处理与训练
-
-### 预处理
-
-将每条记录的 `collect_data*.txt` 放入独立子目录，使用 [signals.py](src/v243/raw_io/signals.py) 中定义的 53 列制表符分隔格式。下列命令可独立生成传感器窗口和时间戳包。
-
-```bash
-python -m v243.raw_windows --input /path/to/streams --output runs/windows
-```
-
-### 重建候选表
-
-推理入口的 `--start raw` 从原始信号开始，`--start streams` 从预处理窗口开始。两者还需要 `models/wrist/` 和 `models/sliding_interval/` 下的权重，以及同一批记录的上游提议、密集分数、事件分数和滑窗输入。通过 `--upstream` 指定这些文件所在目录，具体结构见 [prepare_candidates.py](src/v243/prepare_candidates.py)。
-
-### 训练校正模型
-
-[train.py](src/v243/train.py) 从 `data/features/development/meal_training_regions.npz`、`data/labels/development_events.jsonl` 和 `data/labels/development_protocol.json` 读取区间、事件与四折分组。使用 `--mode both` 同时拟合校准参数时，还需开发集的 `v232.npz`、`v243.npz` 和折外先验概率表。
-
-```bash
-python -m v243.train --root /path/to/resources --mode both \
-    --device cpu --output-dir runs/training
-```
-
-使用自训模型时，通过 `python -m v243.inference` 的 `--head` 和 `--head-sha256` 传入可信权重及其摘要，并将校准文件放在权重旁。
-
-## 本地文件与许可
-
-仅使用可信来源的模型和已获授权的输入。输出文件可能含记录标识和时间戳，请将它们保存在本地。`.gitignore` 默认忽略源码、测试、配置和项目说明以外的文件。
-
-本项目采用 [Apache License 2.0](LICENSE)。第三方代码和模型适用各自的许可条款。
+代码采用 [Apache License 2.0](LICENSE)。TabICL 权重的来源及授权见[模型说明](models/README.md)。请将原始记录、标注、上下文示例和预测结果保存在本地。

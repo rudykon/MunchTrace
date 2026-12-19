@@ -1,15 +1,14 @@
 {
-  "version": 243,
+  "version": "1.0.0",
   "feature_widths": {
-    "v224": 44,
-    "v232": 78
+    "anchors": 44,
+    "candidates": 78
   },
   "checkpoint": {
     "path": "models/tabicl/tabicl-classifier-v2-20260212.ckpt",
     "sha256": "bdc7dbd5e4ff21f8f0456fcf90c6b7cdf72dbea960f2d05b19bec19f9b3d4ed0",
     "parameter_count": 27552258
   },
-  "author_source": "vendor/tabicl/author/src",
   "cpu_threads": 2,
   "query_chunk_size": 128,
   "normalization": {
@@ -41,25 +40,6 @@
     "inference_config": null,
     "random_state": 224
   },
-  "v232_hard_context": {
-    "enabled": false,
-    "minimum_top": 7,
-    "top_per_positive": 2,
-    "remaining_stride": 7
-  },
-  "v232_prior": {
-    "mode": "single_full_context",
-    "positive_pseudocount": 0.5,
-    "total_pseudocount": 1.0,
-    "clip": [
-      0.001,
-      0.999
-    ],
-    "full_weight": 1.0,
-    "hard_weight": 0.0,
-    "original_v232_weight": 0.65,
-    "original_v224_weight": 0.35
-  },
   "stage3_calibration": {
     "mode": "dev_nll_3param",
     "l2": 0.01,
@@ -73,5 +53,9 @@
       0.998
     ],
     "weights_path": "models/meal_head/calibration_fusion.json"
+  },
+  "candidate_prior": {
+    "candidate_weight": 0.65,
+    "anchor_weight": 0.35
   }
 }

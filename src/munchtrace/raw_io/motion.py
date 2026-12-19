@@ -1,4 +1,4 @@
-"""Original frozen V35 packet-grid transformation and its V32 and decode dependencies."""
+"""Transform wrist packets into aligned motion grids."""
 
 import numpy as np
 from scipy.ndimage import median_filter

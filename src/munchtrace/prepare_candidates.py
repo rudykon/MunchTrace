@@ -222,7 +222,7 @@ def proposal_banks(source, root, device):
         rows[src].append(dict(sid=sid, a=np.asarray(box, dtype="int64"), q=float(q)))
 
     for r in pulse:
-        add("v207", r["externalid"], (r["start_ms"], r["end_ms"]), r["quality"])
+        add("optical", r["externalid"], (r["start_ms"], r["end_ms"]), r["quality"])
     actions = defaultdict(list)
     for r in json.loads((source / "proposals/daily_actions.json").read_text()):
         actions[r["sid"]].append(r)
@@ -230,7 +230,7 @@ def proposal_banks(source, root, device):
         a = np.array([r["a"] for r in rr])
         p = np.array([r["p"] for r in rr])
         for i in math.sparse(a, p, 0.03):
-            add("v191", sid, a[i], p[i])
+            add("daily", sid, a[i], p[i])
     models = []
     for fold in range(4):
         m = CatBoostRegressor()
@@ -248,7 +248,7 @@ def proposal_banks(source, root, device):
             axis=0,
         )
         for j in math.sparse(d["a"], p, 0.22):
-            add("v185", str(d["sid"]), d["a"][j], p[j])
+            add("sliding", str(d["sid"]), d["a"][j], p[j])
     return rows
 
 
@@ -299,14 +299,18 @@ def prepare(root, source, output, wrist_folder, sensor_folder, optical_folder, d
         dense = numpy_dict(source / "dense" / (s + ".npz"), ("t", "values"))
         scores = numpy_dict(source / "event_scores" / (s + ".npz"), ("t", "mlp", "cat"))
         dd = dense_summary(dense, scores, qq)
-        src = np.column_stack([origins[ix] == k for k in ("v224", *math.SOURCES)])
+        src = np.column_stack([origins[ix] == k for k in ("anchor", *math.SOURCES)])
         extra[ix] = np.c_[*[math.support(tables[k], s, qq) for k in math.SOURCES], dd, src]
     output.mkdir(exist_ok=True, parents=True)
-    np.savez_compressed(output / "v224.npz", sid=sid, a=a, old=old, x=x44[: len(rows)])
+    np.savez_compressed(output / "anchors.npz", sid=sid, a=a, old=old, x=x44[: len(rows)])
     np.savez_compressed(
-        output / "v232.npz", sid=names, a=boxes, orig=(origins == "v224"), x=np.c_[x44, extra]
+        output / "candidates.npz",
+        sid=names,
+        a=boxes,
+        orig=(origins == "anchor"),
+        x=np.c_[x44, extra],
     )
-    np.savez_compressed(output / "v243.npz", sid=names, a=boxes, x=x41)
+    np.savez_compressed(output / "evidence.npz", sid=names, a=boxes, x=x41)
     print(
         f"{len(subjects)} subjects, {len(rows)} anchor candidates, {len(boxes)} final candidates",
         flush=True,

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MunchTrace meal event",
+  "description": "One object per JSONL line. The end must be later than the start.",
+  "type": "object",
+  "required": ["externalid", "start_ms", "end_ms"],
+  "properties": {
+    "externalid": {"type": "string", "description": "Pseudonymous recording key"},
+    "start_ms": {"$ref": "#/$defs/timestamp"},
+    "end_ms": {"$ref": "#/$defs/timestamp"}
+  },
+  "$defs": {
+    "timestamp": {
+      "description": "Nonnegative Unix time in milliseconds",
+      "oneOf": [
+        {"type": "integer", "minimum": 0, "maximum": 999999999999999999},
+        {"type": "string", "pattern": "^[0-9]{1,18}$"}
+      ]
+    }
+  }
+}

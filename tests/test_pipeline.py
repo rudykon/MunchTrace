@@ -7,12 +7,12 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from v243.calibration import apply_calibration_fusion, bounded_logodds_residual
-from v243.evaluate import evaluate, load_events
-from v243.inference import aligned_positions, keys, read_table, write_outputs
-from v243.raw_io.motion import one_grid
-from v243.reproduce import bundle_root
-from v243.tabular import load_context_config
+from munchtrace.calibration import apply_calibration_fusion, bounded_logodds_residual
+from munchtrace.detect import bundle_root
+from munchtrace.evaluate import evaluate, load_events
+from munchtrace.inference import aligned_positions, keys, read_table, write_outputs
+from munchtrace.raw_io.motion import one_grid
+from munchtrace.tabular import load_context_config
 
 
 class EventTests(unittest.TestCase):

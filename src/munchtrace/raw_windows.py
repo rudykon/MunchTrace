@@ -1,4 +1,4 @@
-"""Reconstruct V243's measured ten-second sensors and timestamped ACC/GYRO packets."""
+"""Reconstruct MunchTrace's measured ten-second sensors and timestamped ACC/GYRO packets."""
 
 import argparse
 import csv

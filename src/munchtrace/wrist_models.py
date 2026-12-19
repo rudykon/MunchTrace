@@ -1,4 +1,4 @@
-"""Reconstruct V184, V186 and V190 wrist evidence from measured waveforms and packets.
+"""Estimate bilateral motion, activity and eating scores from wrist signals.
 
 The frame descriptors and neural modules below retain the original research implementation.
 """

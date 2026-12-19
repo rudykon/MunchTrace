@@ -1,4 +1,4 @@
-"""Supervised 41-feature physical evidence model and 3-parameter calibrated fusion used by V243."""
+"""Supervised 41-feature physical evidence model and 3-parameter calibrated fusion used by MunchTrace."""
 
 from pathlib import Path
 
@@ -15,7 +15,7 @@ from .calibration import (
 )
 from .tabular import sha256
 
-HEAD_SHA256 = "73aa7731ebbe1f38caede87130bd2ff0531967ebed06e97e0dae8e39ddf37083"
+HEAD_SHA256 = "0b51f178d9eaaffccc0e8a60e4d0087242a11c3698032b4060449a89d3625041"
 
 
 class MealHead(nn.Module):
@@ -32,12 +32,11 @@ def score_head(path, x, reference, device, expected_sha=HEAD_SHA256, calibration
     path = Path(path)
     if sha256(path) != expected_sha.lower():
         raise ValueError("The meal-head checkpoint differs from its expected SHA-256.")
-    # The verified checkpoint includes NumPy standardization arrays.
-    source = torch.load(path, map_location="cpu", weights_only=False)
+    source = torch.load(path, map_location="cpu", weights_only=True)
     model = MealHead().to(device)
     model.load_state_dict(source["model"], strict=True)
     model.eval()
-    normalized = ((x - source["mu"]) / source["sd"]).clip(-4, 4)
+    normalized = ((x - source["mu"].numpy()) / source["sd"].numpy()).clip(-4, 4)
     with torch.inference_mode():
         p = (
             model(torch.as_tensor(normalized, dtype=torch.float32, device=device))

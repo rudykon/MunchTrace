@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 280" width="1200" height="280" role="img" aria-labelledby="title desc">
+  <title id="title">MunchTrace</title>
+  <desc id="desc">Wrist-based meal event detection. A schematic wrist signal with two highlighted intervals.</desc>
+  <defs>
+    <linearGradient id="back" x2="1" y2=".25">
+      <stop stop-color="#101e33"/><stop offset="1" stop-color="#0b3741"/>
+    </linearGradient>
+    <linearGradient id="zone" x2="0" y2="1">
+      <stop stop-color="#5aedd4" stop-opacity=".22"/><stop offset="1" stop-color="#5aedd4" stop-opacity=".035"/>
+    </linearGradient>
+    <pattern id="dots" width="25" height="25" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1.25" fill="#6ea3a6" opacity=".35"/>
+    </pattern>
+    <clipPath id="canvas"><rect width="1200" height="280" rx="24"/></clipPath>
+  </defs>
+  <g clip-path="url(#canvas)">
+    <rect width="1200" height="280" fill="url(#back)"/>
+    <rect x="550" width="650" height="280" fill="url(#dots)"/>
+    <g fill="none" stroke="#65ead1" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" transform="translate(60 54)">
+      <rect x="1" y="0" width="52" height="52" rx="15"/>
+      <path d="M14 15v21m0-21 13 17 13-17v21" />
+    </g>
+    <g font-family="DejaVu Sans,Arial,sans-serif">
+      <text x="55" y="186" font-size="74" font-weight="700" letter-spacing="-3" fill="#f4fafc">Munch<tspan fill="#65ead1">Trace</tspan></text>
+      <text x="61" y="229" font-size="21" fill="#c1d6df" letter-spacing=".5">Wrist-based meal event detection</text>
+      <text x="140" y="87" fill="#a4bfc7" font-size="16" font-weight="bold" letter-spacing="3.2">WEARABLE SENSING</text>
+    </g>
+    <g fill="url(#zone)">
+      <rect x="674" y="49" width="144" height="172" rx="8"/>
+      <rect x="944" y="49" width="159" height="172" rx="8"/>
+    </g>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M565 138H1162" stroke="#a5c4c8" stroke-width="1" opacity=".45" stroke-dasharray="4 9"/>
+      <path d="M565 138q7-8 14 0t14 0t14 0l10-14 9 26 10-16 9 6 9-4 10 3 10-1 11-21 8 31 10-51 10 70 12-80 12 102 10-75 12 35 9-23 10 35 10-58 10 40 9-12 11 7 10-4 10 6 10-4 10 3 10-2 10-8 10 16 10-13 10 7 10-3 10 2 10-2 8-13 12 34 9-66 11 83 13-61 12 32 12-70 11 112 10-77 11 49 12-32 10 16 9-25 13 23 11-4 12-6 12 9 13-6 10 3 11-1" stroke="#7eeddb" stroke-width="3.4"/>
+      <path d="M678 218h136m134 0h151" stroke="#ffbd70" stroke-width="6"/>
+      <path d="M674 69V53h16m112 0h16v16m126 0V53h16m127 0h16v16" stroke="#65ead1" stroke-width="2.5"/>
+    </g>
+  </g>
+</svg>

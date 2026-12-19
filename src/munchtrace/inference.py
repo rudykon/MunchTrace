@@ -1,4 +1,4 @@
-"""Rescore candidate intervals from feature-only inputs using the complete frozen V243 stack."""
+"""Rescore candidate intervals from feature-only inputs using the complete frozen MunchTrace stack."""
 
 import argparse
 import csv
@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from .tabular import context_probability, offline_runtime, v232_probability
+from .tabular import candidate_probability, context_probability, offline_runtime
 
 
 def read_table(path, fields, width):
@@ -80,31 +80,35 @@ def write_outputs(output, table, scores):
             (stage / name).replace(output / name)
 
 
-def infer(root, features, output, device="auto", head=None, head_sha=None):
+def infer(root, features, output, device="auto", head=None, head_sha=None, context=None):
     from .tabular import TABICL_NAME
 
     root, features, output = map(Path, (root, features, output))
     runtime = offline_runtime(root, device)
     from .head import HEAD_SHA256, score_head
 
-    dev = root / "data" / "features" / "development"
-    c224 = read_table(dev / "v224.npz", ("x", "y", "context"), 44)
-    c232 = read_table(dev / "v232.npz", ("x", "y", "context", "group", "orig", "risk"), 78)
-    r224 = read_table(features / "v224.npz", ("sid", "a", "x", "old"), 44)
-    r232 = read_table(features / "v232.npz", ("sid", "a", "x", "orig"), 78)
-    r243 = read_table(features / "v243.npz", ("sid", "a", "x"), 41)
-    k224, k232, k243 = map(keys, (r224, r232, r243))
-    orig = np.flatnonzero(r232["orig"])
-    i224 = aligned_positions([k232[i] for i in orig], k224)
-    i243 = aligned_positions(k232, k243)
-    ctx = c224["context"]
-    p224 = context_probability(runtime, c224["x"][ctx], c224["y"][ctx], r224["x"])
-    emitted = p224 >= np.where(r224["old"], 0.35, 0.60)
-    old = np.zeros(len(k232), bool)
-    base_q = np.zeros(len(k232), np.float64)
-    old[orig] = emitted[i224]
-    base_q[orig] = p224[i224]
-    reference, full = v232_probability(runtime, c232, r232["x"], r232["orig"], base_q)
+    dev = Path(context) if context else root / "data/features/development"
+    anchor_context = read_table(dev / "anchors.npz", ("x", "y", "context"), 44)
+    candidate_context = read_table(dev / "candidates.npz", ("x", "y", "context"), 78)
+    anchors = read_table(features / "anchors.npz", ("sid", "a", "x", "old"), 44)
+    candidates = read_table(features / "candidates.npz", ("sid", "a", "x", "orig"), 78)
+    evidence = read_table(features / "evidence.npz", ("sid", "a", "x"), 41)
+    anchor_keys, candidate_keys, evidence_keys = map(keys, (anchors, candidates, evidence))
+    orig = np.flatnonzero(candidates["orig"])
+    anchor_order = aligned_positions([candidate_keys[i] for i in orig], anchor_keys)
+    evidence_order = aligned_positions(candidate_keys, evidence_keys)
+    ctx = anchor_context["context"]
+    anchor_scores = context_probability(
+        runtime, anchor_context["x"][ctx], anchor_context["y"][ctx], anchors["x"]
+    )
+    emitted = anchor_scores >= np.where(anchors["old"], 0.35, 0.60)
+    old = np.zeros(len(candidate_keys), bool)
+    base_q = np.zeros(len(candidate_keys), np.float64)
+    old[orig] = emitted[anchor_order]
+    base_q[orig] = anchor_scores[anchor_order]
+    reference, full = candidate_probability(
+        runtime, candidate_context, candidates["x"], candidates["orig"], base_q
+    )
     default_head = root / "models" / "meal_head" / "supervised_bce.pt"
     if head is None and head_sha is not None:
         raise ValueError("Custom --head-sha256 requires --head.")
@@ -120,7 +124,7 @@ def infer(root, features, output, device="auto", head=None, head_sha=None):
     calibration = load_calibration_fusion(cal_path)
     raw, delta, probability = score_head(
         head or default_head,
-        r243["x"][i243],
+        evidence["x"][evidence_order],
         reference,
         runtime[2],
         head_sha or HEAD_SHA256,
@@ -128,16 +132,16 @@ def infer(root, features, output, device="auto", head=None, head_sha=None):
     )
     gate = np.where(old, 0.43, 0.55)
     scores = dict(
-        sid=r232["sid"],
-        a=r232["a"],
-        v224_sid=r224["sid"],
-        v224_a=r224["a"],
-        v224_probability=p224,
-        v224_keep=emitted,
+        sid=candidates["sid"],
+        a=candidates["a"],
+        anchor_sid=anchors["sid"],
+        anchor_a=anchors["a"],
+        anchor_probability=anchor_scores,
+        anchor_keep=emitted,
         old=old,
-        orig=r232["orig"],
+        orig=candidates["orig"],
         base_q=base_q,
-        v232_full=full,
+        candidate_probability=full,
         reference=reference,
         raw=raw,
         delta=delta,
@@ -148,13 +152,13 @@ def infer(root, features, output, device="auto", head=None, head_sha=None):
         gate=gate,
         keep=probability >= gate,
     )
-    write_outputs(output, r232, scores)
+    write_outputs(output, candidates, scores)
     print(
         json.dumps(
             dict(
                 device=runtime[2],
                 query_candidates=len(probability),
-                v224_reported=int(emitted.sum()),
+                anchor_reported=int(emitted.sum()),
                 reports=int(scores["keep"].sum()),
                 base_weight=TABICL_NAME,
                 output=str(output),
@@ -166,9 +170,7 @@ def infer(root, features, output, device="auto", head=None, head_sha=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--root", type=Path, default=Path(__file__).resolve().parents[2], help="Bundle root"
-    )
+    parser.add_argument("--root", type=Path, default=Path.cwd(), help="Bundle root")
     parser.add_argument(
         "--features", type=Path, help="Folder containing the three query feature tables"
     )
@@ -179,6 +181,7 @@ def main():
     parser.add_argument(
         "--head", "--model", type=Path, help="Optional trusted retrained physical model"
     )
+    parser.add_argument("--context", type=Path, help="Labeled context feature directory")
     parser.add_argument("--head-sha256", help="Expected SHA-256 for an explicitly supplied model")
     args = parser.parse_args()
     root = args.root.resolve()
@@ -189,6 +192,7 @@ def main():
         args.device,
         args.head,
         args.head_sha256,
+        args.context,
     )
 
 

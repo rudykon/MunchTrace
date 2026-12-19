@@ -3,7 +3,8 @@ numpy==1.26.4
 scipy==1.15.3
 scikit-learn==1.7.2
 torch==2.3.1
-# Runtime dependencies for TabICL.
+# TabICL classifier and its runtime dependencies.
+tabicl==2.2.0
 einops==0.8.1
 psutil==7.1.3
 huggingface-hub==0.36.0

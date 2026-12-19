@@ -275,7 +275,7 @@ def extract_file(path):
         if "Non-finite or malformed numeric row" not in str(exc):
             raise
         # The published compatibility repair operates only on a disposable copy.
-        with tempfile.TemporaryDirectory(prefix="v243-optical-repair-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="munchtrace-optical-repair-") as tmp:
             clean = Path(tmp) / path.name
             shutil.copyfile(path, clean)
             cleaning = sanitize_if_needed(clean)
@@ -343,7 +343,7 @@ def rebuild(sid, files, sensors, output, workers):
             for job, result in enumerate(pool.map(extract_file, files)):
                 include(job, result)
     output.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".v243-", dir=output) as d:
+    with tempfile.TemporaryDirectory(prefix=".munchtrace-", dir=output) as d:
         staged = Path(d) / dest.name
         np.savez_compressed(staged, times=times, x=x, owners=owners)
         staged.rename(dest)
@@ -467,7 +467,7 @@ def main():
         args.report.write_text(
             json.dumps(
                 dict(
-                    method="V243 raw optical TXT replay",
+                    method="MunchTrace raw optical TXT replay",
                     features=list(NAMES),
                     wave_channels=list(range(1, 21)),
                     participants=summaries,

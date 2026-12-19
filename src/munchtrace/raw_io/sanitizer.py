@@ -1,4 +1,5 @@
-# V153: sanitizer.
+"""Repair malformed sensor rows on a temporary copy."""
+
 import math
 import re
 from pathlib import Path

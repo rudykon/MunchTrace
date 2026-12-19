@@ -3,7 +3,7 @@ requires = ["setuptools>=65"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "v243-meal-detection"
+name = "munchtrace"
 version = "1.0.0"
 description = "MunchTrace wrist-based meal event detection"
 readme = "README.md"
@@ -11,8 +11,8 @@ dependencies = ["numpy==1.26.4", "scipy==1.15.3"]
 requires-python = ">=3.11,<3.12"
 
 [project.scripts]
-v243-reproduce = "v243.reproduce:main"
-v243-evaluate = "v243.evaluate:main"
+munchtrace-detect = "munchtrace.detect:main"
+munchtrace-evaluate = "munchtrace.evaluate:main"
 
 [tool.ruff]
 line-length = 100

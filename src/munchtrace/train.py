@@ -1,4 +1,4 @@
-"""Train V243's supervised meal head on a local development split."""
+"""Train MunchTrace's supervised meal head on a local development split."""
 
 import argparse
 import json
@@ -101,6 +101,19 @@ def fit(bank, ids, truth, device):
     )
 
 
+def save_head(model, path):
+    """Persist only the model and normalization parameters needed for inference."""
+    torch.save(
+        dict(
+            model=model["model"],
+            center=model["center"],
+            mu=torch.as_tensor(model["mu"]),
+            sd=torch.as_tensor(model["sd"]),
+        ),
+        path,
+    )
+
+
 def score_events(truth, predicted):
     measured = bounds_by_record(truth)
     claimed = bounds_by_record(predicted)
@@ -169,20 +182,20 @@ def run(root, out, mode, device):
         training_steps=120,
     )
     if mode in ("oof", "both"):
-        query = load_npz(features / "v232.npz", ["sid", "a", "group", "fold", "old", "y"])
-        query.update(load_npz(features / "v243.npz", ["x"]))
-        single_prior = features / "v232_prior_single.npz"
+        query = load_npz(features / "candidates.npz", ["sid", "a", "group", "fold", "old", "y"])
+        query.update(load_npz(features / "evidence.npz", ["x"]))
+        single_prior = features / "candidate_prior_single.npz"
         if single_prior.exists():
             reference = load_npz(single_prior, ["single_context"])["single_context"]
         else:
-            reference = load_npz(features / "v232_prior.npz", ["main"])["main"]
+            reference = load_npz(features / "candidate_prior.npz", ["main"])["main"]
         validate(query, protocol)
         if (
             reference.shape != (len(query["sid"]),)
             or not np.isfinite(reference).all()
             or np.any((reference < 0) | (reference > 1))
         ):
-            raise ValueError("Invalid V232 out-of-fold reference probabilities.")
+            raise ValueError("Invalid candidate out-of-fold reference probabilities.")
         if not np.array_equal(np.unique(query["fold"]), folds):
             raise ValueError("Query and training banks must cover the same four folds.")
         raw = np.empty_like(reference, dtype=np.float32)
@@ -198,7 +211,7 @@ def run(root, out, mode, device):
                 raise ValueError(f"Identity overlap at fold {f}.")
             path = out / f"fold_{f}.pt"
             model = fit(bank, train, [e for j, e in enumerate(truth) if tf[j] != f], device)
-            torch.save(model, path)
+            save_head(model, path)
             digest = sha256(path)
             net = MealHead(query["x"].shape[1]).to(device)
             net.load_state_dict(model["model"], strict=True)
@@ -284,7 +297,7 @@ def run(root, out, mode, device):
     if mode in ("full", "both"):
         model = fit(bank, np.arange(len(bank["sid"])), truth, device)
         path = out / "supervised_bce.pt"
-        torch.save(model, path)
+        save_head(model, path)
         report["full"] = dict(
             filename=path.name,
             sha256=sha256(path),
@@ -338,7 +351,7 @@ def main():
     torch.backends.cudnn.deterministic = False
     torch.backends.cudnn.benchmark = False
     out.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=out.parent, prefix=".v243-training-") as staging:
+    with tempfile.TemporaryDirectory(dir=out.parent, prefix=".munchtrace-training-") as staging:
         result = Path(staging) / "run"
         result.mkdir()
         report = run(root, result, a.mode, device)
