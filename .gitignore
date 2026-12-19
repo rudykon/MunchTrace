@@ -1,0 +1,25 @@
+# Only track source code and the files needed to install and run it.
+*
+!/.gitignore
+!/LICENSE
+!/README.md
+!/pyproject.toml
+!/requirements.txt
+!/requirements-inference.txt
+!/configs/
+!/configs/tabicl_context.json
+!/src/
+!/src/v243/
+!/src/v243/*.py
+!/src/v243/raw_io/
+!/src/v243/raw_io/*.py
+!/tests/
+!/tests/test_*.py
+
+# Keep local overrides and credentials out of source directories as well.
+*token*
+*secret*
+*credential*
+*private*
+*local_settings*
+.env*
